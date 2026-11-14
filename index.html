@@ -695,6 +695,33 @@ function resetColors() {
   document.querySelectorAll('.palette-item').forEach((el,i)=>el.classList.toggle('active',i===0));
 }
 
+/* ══════════════ LIGA CON EL SISTEMA DE KRUZETA ══════════════
+   Si la página se abrió con ?kruzeta=<clave> (la liga que el sistema genera en la
+   ficha de un evento), al exportar el PDF la configuración también se guarda en
+   ese evento. Sin la clave no se envía nada a ningún lado. */
+const KRUZETA_GUARDAR='https://bright-ladybug-521.convex.site/express/guardar';
+const claveKruzeta=(()=>{ try{ const c=new URLSearchParams(location.search).get('kruzeta')||''; return c.length===24?c:''; }catch(e){ return ''; } })();
+function avisoKruzeta(texto,ok){
+  let el=document.getElementById('avisoKruzeta');
+  if(!el){ el=document.createElement('div'); el.id='avisoKruzeta'; el.setAttribute('role','status');
+    el.style.cssText='position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:200;max-width:92vw;padding:12px 18px;border-radius:8px;font:500 14px/1.35 system-ui,sans-serif;color:#fff;box-shadow:0 8px 30px rgba(0,0,0,.35);text-align:center';
+    document.body.appendChild(el); }
+  el.style.background=ok?'#1f6f4a':'#9b2c2c'; el.textContent=texto; el.style.display='block';
+  clearTimeout(avisoKruzeta.t); avisoKruzeta.t=setTimeout(()=>{ el.style.display='none'; },7000);
+}
+async function enviarAKruzeta(){
+  if(!claveKruzeta) return;
+  const es=lang==='es';
+  try{
+    const zones=DESIGNS[currentDesign].zones;
+    const colores=zones.slice(0,12).map(z=>(t(z.labelKey)+': '+(colors[currentDesign][z.id]||z.default).toUpperCase()).slice(0,40));
+    const r=await fetch(KRUZETA_GUARDAR,{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({clave:claveKruzeta,diseno:DESIGNS[currentDesign].name,medidas:fm(floor.w)+' × '+fm(floor.d)+' m',colores})});
+    if(r.ok) avisoKruzeta(es?'Listo: tu diseño se envió a Kruzeta.':'Done: your design was sent to Kruzeta.',true);
+    else avisoKruzeta(es?'No pudimos enviar tu diseño a Kruzeta. Mándanos el PDF por favor.':'We could not send your design to Kruzeta. Please send us the PDF.',false);
+  }catch(e){ console.error(e); avisoKruzeta(es?'No pudimos enviar tu diseño a Kruzeta. Mándanos el PDF por favor.':'We could not send your design to Kruzeta. Please send us the PDF.',false); }
+}
+
 async function exportPDF() {
   document.getElementById('pdfOverlay').classList.add('show');
   await new Promise(r=>setTimeout(r,100));
@@ -790,6 +817,7 @@ async function exportPDF() {
       drawFooter();
     }
     doc.save(`kruzeta-${currentDesign}-${fm(floor.w)}x${fm(floor.d)}m-${new Date().toISOString().slice(0,10)}.pdf`);
+    enviarAKruzeta();
   } catch(e){ console.error(e); alert('Error generating PDF.'); }
   document.getElementById('pdfOverlay').classList.remove('show');
 }
