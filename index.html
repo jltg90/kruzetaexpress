@@ -180,6 +180,26 @@
   .pdf-modal-sub { font-size:11px; color:var(--mid); }
   .pdf-spinner { width:32px; height:32px; border:2px solid var(--border); border-top-color:var(--gold); border-radius:50%; animation:spin 0.7s linear infinite; margin:20px auto 0; }
   @keyframes spin { to { transform:rotate(360deg); } }
+
+  /* ── Liga con el sistema de Kruzeta: evento, guardar y nombre ── */
+  .evento-banner { background:var(--ink-2); color:var(--on-dark); border-bottom:1px solid var(--line-dark); padding:10px 28px; font-size:12px; letter-spacing:0.04em; display:flex; flex-wrap:wrap; gap:6px 14px; align-items:baseline; }
+  .evento-banner[hidden] { display:none; }
+  .evento-banner b { font-family:var(--serif); font-size:18px; font-weight:400; color:var(--cream); letter-spacing:0.02em; }
+  .evento-banner .cierre { color:var(--on-dark-2); }
+  .evento-banner.invalida b { color:var(--gold-2); }
+  .btn-secondary { width:100%; padding:15px; margin-bottom:10px; border:1px solid var(--charcoal); border-radius:10px; background:transparent; font-size:11px; letter-spacing:0.18em; text-transform:uppercase; cursor:pointer; }
+  .btn-secondary:hover { background:rgba(26,26,26,0.05); }
+  .btn-secondary[hidden], .aviso-cerrada[hidden] { display:none; }
+  .btn-secondary:disabled { opacity:0.5; cursor:default; }
+  .aviso-cerrada { font-size:12px; line-height:1.45; color:var(--charcoal); background:rgba(201,168,76,0.14); border-radius:8px; padding:10px 12px; margin-bottom:10px; }
+  #nombreOverlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.7); z-index:120; align-items:center; justify-content:center; padding:16px; }
+  #nombreOverlay.show { display:flex; }
+  #nombreOverlay .pdf-modal { text-align:left; max-width:420px; width:100%; }
+  #nombreOverlay label { display:block; font-size:12px; color:var(--mid); margin:10px 0 6px; }
+  #nombreOverlay input { width:100%; padding:12px; font:16px var(--sans); border:1px solid var(--border); border-radius:8px; }
+  #nombreOverlay .acciones { display:flex; gap:10px; margin-top:16px; }
+  #nombreOverlay .acciones button { flex:1; margin:0; }
+  #nombreOverlay .error { color:#9b2c2c; font-size:12px; margin-top:6px; min-height:16px; }
 </style>
 </head>
 <body>
@@ -198,6 +218,7 @@
     <button class="lang-btn active" onclick="setLang('es')" id="btn-es">ES</button>
   </div>
 </header>
+<div class="evento-banner" id="eventoKruzeta" hidden></div>
 <div class="app">
   <aside class="gallery">
     <div class="step-head">
@@ -281,12 +302,27 @@
         <span class="step-num">4</span>
         <div><div class="step-title" data-i18n="stepExport">Descarga tu propuesta</div><div class="step-hint" data-i18n="stepExportHint">Un PDF con tu diseño, colores, medidas y vista 3D para confirmar tu pedido.</div></div>
       </div>
+      <p class="aviso-cerrada" id="avisoCerrada" hidden data-i18n="kzCerrada">Ya no se pueden hacer cambios desde aquí. Descarga el PDF y envíalo al equipo de Kruzeta para su aprobación.</p>
+      <button class="btn-secondary" id="btnGuardarEvento" hidden onclick="pedirNombre()" data-i18n="kzGuardar">Guardar en mi evento</button>
       <button class="btn-primary" onclick="exportPDF()">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
         <span data-i18n="exportPDF">Exportar PDF</span>
       </button>
     </div>
   </section>
+</div>
+<div id="nombreOverlay" role="dialog" aria-modal="true" aria-labelledby="nombreTitulo">
+  <form class="pdf-modal" onsubmit="event.preventDefault(); confirmarNombre();">
+    <div class="pdf-modal-title" id="nombreTitulo" data-i18n="kzNombreTitulo">Guardar en tu evento</div>
+    <div class="pdf-modal-sub" data-i18n="kzNombreSub">Así sabemos quién hizo el diseño.</div>
+    <label for="nombreInput" data-i18n="kzNombre">Tu nombre</label>
+    <input id="nombreInput" maxlength="80" autocomplete="name">
+    <div class="error" id="nombreError" role="alert"></div>
+    <div class="acciones">
+      <button type="button" class="btn-secondary" onclick="cerrarNombre()" data-i18n="kzCancelar">Cancelar</button>
+      <button type="submit" class="btn-primary" id="nombreGuardar" data-i18n="kzGuardarBtn">Guardar</button>
+    </div>
+  </form>
 </div>
 <div id="pdfOverlay">
   <div class="pdf-modal">
@@ -333,6 +369,13 @@ const T = {
     pdf_size:'Floor Size', pdf_panels:'panels of 1.22 × 1.22 m', pdf_fit_cover:'Design fit: cover (cropped)', pdf_fit_stretch:'Design fit: stretched',
     pdf_3d:'3D View', pdf_3d_note:'Illustrative render. Colors may vary slightly on the printed floor.',
     threeMissing:'The 3D view could not be loaded. Check your internet connection.',
+    kzGuardar:'Save to my event', kzNombreTitulo:'Save to your event', kzNombreSub:'So we know who made the design.', kzNombre:'Your name',
+    kzCancelar:'Cancel', kzGuardarBtn:'Save', kzGuardando:'Saving…', kzFaltaNombre:'Write your name to save.',
+    kzPrimero:'We received your design. The Kruzeta team will review it.',
+    kzCambio:'We received your change. It is pending confirmation by the Kruzeta team.',
+    kzCerrada:'Changes can no longer be made here. Download the PDF and send it to the Kruzeta team for approval.',
+    kzError:'We could not save your design. Try again or send us the PDF.',
+    kzInvalida:'This link is no longer valid. You can still download the PDF.', kzEvento:'Your event', kzHasta:'Changes until {f}',
   },
   es: {
     tagline:'Configurador de Pista de Baile', designs:'Diseños', loading:'Cargando diseños…',
@@ -370,6 +413,13 @@ const T = {
     pdf_size:'Medidas de la Pista', pdf_panels:'paneles de 1.22 × 1.22 m', pdf_fit_cover:'Ajuste del diseño: cubrir (recortado)', pdf_fit_stretch:'Ajuste del diseño: estirado',
     pdf_3d:'Vista 3D', pdf_3d_note:'Render ilustrativo. Los colores pueden variar ligeramente en la pista impresa.',
     threeMissing:'No se pudo cargar la vista 3D. Revisa tu conexión a internet.',
+    kzGuardar:'Guardar en mi evento', kzNombreTitulo:'Guardar en tu evento', kzNombreSub:'Así sabemos quién hizo el diseño.', kzNombre:'Tu nombre',
+    kzCancelar:'Cancelar', kzGuardarBtn:'Guardar', kzGuardando:'Guardando…', kzFaltaNombre:'Escribe tu nombre para guardar.',
+    kzPrimero:'Recibimos tu diseño. El equipo de Kruzeta lo revisará.',
+    kzCambio:'Recibimos tu cambio. Queda pendiente de confirmación por el equipo de Kruzeta.',
+    kzCerrada:'Ya no se pueden hacer cambios desde aquí. Descarga el PDF y envíalo al equipo de Kruzeta para su aprobación.',
+    kzError:'No pudimos guardar tu diseño. Inténtalo de nuevo o mándanos el PDF.',
+    kzInvalida:'Esta liga ya no es válida. Aún puedes descargar el PDF.', kzEvento:'Tu evento', kzHasta:'Cambios hasta el {f}',
   }
 };
 let lang='es';
@@ -383,7 +433,7 @@ function setLang(l) {
   document.title = l==='en' ? 'Kruzeta — Dance Floor Configurator' : 'Kruzeta — Configurador de Pista de Baile';
   document.querySelectorAll('[data-i18n]').forEach(el=>{ el.textContent=t(el.getAttribute('data-i18n')); });
   document.querySelectorAll('.dc-meta').forEach(el=>{ el.textContent=t('nColors').replace('{n}',el.dataset.zones); });
-  buildUI(); buildPalettes(); updateLabel();
+  buildUI(); buildPalettes(); updateLabel(); pintarEvento();
 }
 
 const MASKS = {
@@ -696,30 +746,82 @@ function resetColors() {
 }
 
 /* ══════════════ LIGA CON EL SISTEMA DE KRUZETA ══════════════
-   Si la página se abrió con ?kruzeta=<clave> (la liga que el sistema genera en la
-   ficha de un evento), al exportar el PDF la configuración también se guarda en
-   ese evento. Sin la clave no se envía nada a ningún lado. */
-const KRUZETA_GUARDAR='https://bright-ladybug-521.convex.site/express/guardar';
-const claveKruzeta=(()=>{ try{ const c=new URLSearchParams(location.search).get('kruzeta')||''; return c.length===24?c:''; }catch(e){ return ''; } })();
+   Con ?kruzeta=<clave> (liga del evento) o ?planner=<clave>&evento=<id> (liga
+   del planner) la página muestra el evento y ofrece «Guardar en mi evento»:
+   el primer guardado es el diseño del evento; los siguientes, cambios que el
+   equipo confirma. Un mes antes del evento ya no se guarda: se manda el PDF.
+   Sin liga no se envía nada a ningún lado; exportar el PDF nunca guarda.
+   ?kruzetaApi=dev apunta al deployment de desarrollo (solo para probar). */
+const KRUZETA_API=(()=>{ try{ return new URLSearchParams(location.search).get('kruzetaApi')==='dev'?'https://youthful-gazelle-214.convex.site':'https://bright-ladybug-521.convex.site'; }catch(e){ return 'https://bright-ladybug-521.convex.site'; } })();
+const accesoKruzeta=(()=>{ try{
+  const q=new URLSearchParams(location.search);
+  const c=q.get('kruzeta')||''; if(c.length===24) return {clave:c};
+  const p=q.get('planner')||'', ev=q.get('evento')||''; if(p.length===24&&ev) return {planner:p,evento:ev};
+}catch(e){} return null; })();
+let eventoKruzeta=null; // {evento:{nombre,lugar,fecha}, abierta, cierre, tieneDiseno} · 'invalida'
 function avisoKruzeta(texto,ok){
   let el=document.getElementById('avisoKruzeta');
   if(!el){ el=document.createElement('div'); el.id='avisoKruzeta'; el.setAttribute('role','status');
     el.style.cssText='position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:200;max-width:92vw;padding:12px 18px;border-radius:8px;font:500 14px/1.35 system-ui,sans-serif;color:#fff;box-shadow:0 8px 30px rgba(0,0,0,.35);text-align:center';
     document.body.appendChild(el); }
   el.style.background=ok?'#1f6f4a':'#9b2c2c'; el.textContent=texto; el.style.display='block';
-  clearTimeout(avisoKruzeta.t); avisoKruzeta.t=setTimeout(()=>{ el.style.display='none'; },7000);
+  clearTimeout(avisoKruzeta.t); avisoKruzeta.t=setTimeout(()=>{ el.style.display='none'; },9000);
 }
-async function enviarAKruzeta(){
-  if(!claveKruzeta) return;
-  const es=lang==='es';
+function fechaMx(ms){ return new Date(ms).toLocaleDateString(lang==='es'?'es-MX':'en-US',{timeZone:'America/Mexico_City',day:'numeric',month:'long',year:'numeric'}); }
+function pintarEvento(){
+  const banner=document.getElementById('eventoKruzeta'), btn=document.getElementById('btnGuardarEvento'), cerrada=document.getElementById('avisoCerrada');
+  if(!banner||!accesoKruzeta||!eventoKruzeta) return;
+  banner.hidden=false; banner.replaceChildren();
+  if(eventoKruzeta==='invalida'){ banner.classList.add('invalida'); const b=document.createElement('b'); b.textContent=t('kzInvalida'); banner.append(b); btn.hidden=true; cerrada.hidden=true; return; }
+  const e=eventoKruzeta;
+  const kicker=document.createElement('span'); kicker.textContent=t('kzEvento');
+  const b=document.createElement('b'); b.textContent=e.evento.nombre;
+  const datos=document.createElement('span'); datos.textContent=[e.evento.lugar,fechaMx(e.evento.fecha)].filter(Boolean).join(' · ');
+  banner.append(kicker,b,datos);
+  if(e.abierta){ const c=document.createElement('span'); c.className='cierre'; c.textContent=t('kzHasta').replace('{f}',fechaMx(e.cierre-1)); banner.append(c); }
+  btn.hidden=!e.abierta; cerrada.hidden=e.abierta;
+}
+async function cargarEvento(){
+  if(!accesoKruzeta) return;
   try{
+    const r=await fetch(KRUZETA_API+'/express/evento?'+new URLSearchParams(accesoKruzeta).toString());
+    if(r.status===404){ eventoKruzeta='invalida'; pintarEvento(); return; }
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    const d=await r.json(); eventoKruzeta={evento:d.evento,abierta:d.abierta,cierre:d.cierre,tieneDiseno:d.tieneDiseno}; pintarEvento();
+  }catch(e){ console.error('[kruzeta] no se pudo leer el evento',e); }
+}
+function pedirNombre(){
+  const input=document.getElementById('nombreInput');
+  try{ input.value=localStorage.getItem('kruzeta.nombre')||''; }catch(e){}
+  document.getElementById('nombreError').textContent='';
+  document.getElementById('nombreOverlay').classList.add('show'); input.focus();
+}
+function cerrarNombre(){ document.getElementById('nombreOverlay').classList.remove('show'); }
+async function confirmarNombre(){
+  const input=document.getElementById('nombreInput'), err=document.getElementById('nombreError'), btn=document.getElementById('nombreGuardar');
+  const nombre=input.value.trim().replace(/\s+/g,' ').slice(0,80);
+  if(!nombre){ err.textContent=t('kzFaltaNombre'); input.focus(); return; }
+  if(btn.disabled) return; // doble clic
+  btn.disabled=true; btn.textContent=t('kzGuardando');
+  try{
+    try{ localStorage.setItem('kruzeta.nombre',nombre); }catch(e){}
     const zones=DESIGNS[currentDesign].zones;
     const colores=zones.slice(0,12).map(z=>(t(z.labelKey)+': '+(colors[currentDesign][z.id]||z.default).toUpperCase()).slice(0,40));
-    const r=await fetch(KRUZETA_GUARDAR,{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({clave:claveKruzeta,diseno:DESIGNS[currentDesign].name,medidas:fm(floor.w)+' × '+fm(floor.d)+' m',colores})});
-    if(r.ok) avisoKruzeta(es?'Listo: tu diseño se envió a Kruzeta.':'Done: your design was sent to Kruzeta.',true);
-    else avisoKruzeta(es?'No pudimos enviar tu diseño a Kruzeta. Mándanos el PDF por favor.':'We could not send your design to Kruzeta. Please send us the PDF.',false);
-  }catch(e){ console.error(e); avisoKruzeta(es?'No pudimos enviar tu diseño a Kruzeta. Mándanos el PDF por favor.':'We could not send your design to Kruzeta. Please send us the PDF.',false); }
+    const r=await fetch(KRUZETA_API+'/express/guardar',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({...accesoKruzeta,nombre,diseno:DESIGNS[currentDesign].name,medidas:fm(floor.w)+' × '+fm(floor.d)+' m',colores})});
+    const d=await r.json().catch(()=>({}));
+    if(r.ok&&d.ok){
+      cerrarNombre(); avisoKruzeta(t(d.primero?'kzPrimero':'kzCambio'),true);
+      if(eventoKruzeta&&eventoKruzeta!=='invalida') eventoKruzeta.tieneDiseno=true;
+    }else if(r.status===403){
+      cerrarNombre(); if(eventoKruzeta&&eventoKruzeta!=='invalida'){ eventoKruzeta.abierta=false; pintarEvento(); } avisoKruzeta(t('kzCerrada'),false);
+    }else if(d.motivo==='nombre'){
+      err.textContent=t('kzFaltaNombre');
+    }else if(r.status===404){
+      cerrarNombre(); eventoKruzeta='invalida'; pintarEvento(); avisoKruzeta(t('kzInvalida'),false);
+    }else{ throw new Error('HTTP '+r.status); }
+  }catch(e){ console.error('[kruzeta] no se pudo guardar',e); cerrarNombre(); avisoKruzeta(t('kzError'),false); }
+  finally{ btn.disabled=false; btn.textContent=t('kzGuardarBtn'); }
 }
 
 async function exportPDF() {
@@ -817,7 +919,6 @@ async function exportPDF() {
       drawFooter();
     }
     doc.save(`kruzeta-${currentDesign}-${fm(floor.w)}x${fm(floor.d)}m-${new Date().toISOString().slice(0,10)}.pdf`);
-    enviarAKruzeta();
   } catch(e){ console.error(e); alert('Error generating PDF.'); }
   document.getElementById('pdfOverlay').classList.remove('show');
 }
@@ -988,6 +1089,7 @@ function snapshot3D(w,h){
 }
 
 loadAllImages();
+cargarEvento();
 </script>
 </body>
 </html>
