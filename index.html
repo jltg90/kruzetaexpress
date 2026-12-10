@@ -187,6 +187,8 @@
   .evento-banner b { font-family:var(--serif); font-size:18px; font-weight:400; color:var(--cream); letter-spacing:0.02em; }
   .evento-banner .cierre { color:var(--on-dark-2); }
   .evento-banner.invalida b { color:var(--gold-2); }
+  /* Vista de un diseño guardado (?ver=): solo lectura, se puede girar la vista y descargar el PDF */
+  body.modo-vista .design-grid, body.modo-vista #paletteGrid, body.modo-vista #colorRows, body.modo-vista .btn-link, body.modo-vista .dim-grid, body.modo-vista .fit-row, body.modo-vista .zoom-row { pointer-events:none; opacity:.55; }
   .btn-secondary { width:100%; padding:15px; margin-bottom:10px; border:1px solid var(--charcoal); border-radius:10px; background:transparent; font-size:11px; letter-spacing:0.18em; text-transform:uppercase; cursor:pointer; }
   .btn-secondary:hover { background:rgba(26,26,26,0.05); }
   .btn-secondary[hidden], .btn-primary[hidden], .aviso-cerrada[hidden], .guardar-hint[hidden] { display:none; }
@@ -384,6 +386,7 @@ const T = {
     kzCambio:'We received your change. It is pending confirmation by the Kruzeta team.',
     kzCerrada:'Changes can no longer be made here. Download the PDF and send it to the Kruzeta team for approval.',
     kzError:'We could not save your design. Try again or send us the PDF.',
+    verKicker:'Saved design · view only', verInvalida:'This design link is not valid. Showing the regular configurator.',
     kzInvalida:'This link is no longer valid. You can still download the PDF.', kzEvento:'Your event', kzHasta:'You can save changes until {f}',
   },
   es: {
@@ -430,6 +433,7 @@ const T = {
     kzCambio:'Recibimos tu cambio. Queda pendiente de confirmación por el equipo de Kruzeta.',
     kzCerrada:'Ya no se pueden hacer cambios desde aquí. Descarga el PDF y envíalo al equipo de Kruzeta para su aprobación.',
     kzError:'No pudimos guardar tu diseño. Inténtalo de nuevo o mándanos el PDF.',
+    verKicker:'Vista del diseño guardado · solo lectura', verInvalida:'La liga del diseño no es válida. Se muestra el configurador normal.',
     kzInvalida:'Esta liga ya no es válida. Aún puedes descargar el PDF.', kzEvento:'Tu evento', kzHasta:'Puedes guardar cambios hasta el {f}',
   }
 };
@@ -444,7 +448,7 @@ function setLang(l) {
   document.title = l==='en' ? 'Kruzeta — Dance Floor Configurator' : 'Kruzeta — Configurador de Pista de Baile';
   document.querySelectorAll('[data-i18n]').forEach(el=>{ el.textContent=t(el.getAttribute('data-i18n')); });
   document.querySelectorAll('.dc-meta').forEach(el=>{ el.textContent=t('nColors').replace('{n}',el.dataset.zones); });
-  buildUI(); buildPalettes(); updateLabel(); pintarEvento();
+  buildUI(); buildPalettes(); updateLabel(); pintarEvento(); pintarVista();
 }
 
 const MASKS = {
@@ -615,6 +619,7 @@ function loadAllImages() {
 }
 function onAllLoaded() {
   document.getElementById('loading').classList.add('hidden');
+  aplicarVista();
   buildGallery(); updateDimUI(); layoutFloor(); renderThumbnails(); renderMain(); setLang(lang);
   window.addEventListener('resize', ()=>{
     // En celular la barra del navegador cambia la altura al hacer scroll; solo recalculamos si cambia el ancho
@@ -717,7 +722,7 @@ function buildPalettes() {
   const grid=document.getElementById('paletteGrid'); grid.innerHTML='';
   DESIGNS[currentDesign].palettes.forEach((palette,i)=>{
     const item=document.createElement('button');
-    item.type='button'; item.className='palette-item'+(i===0?' active':'');
+    item.type='button'; item.className='palette-item'+(i===0&&!modoVista?' active':'');
     item.setAttribute('aria-label',(i+1)+'');
     item.onclick=()=>applyPalette(palette,item);
     const c=document.createElement('canvas'); c.width=120; c.height=120;
@@ -727,6 +732,7 @@ function buildPalettes() {
 }
 
 function updateColor(zoneId,hex) {
+  if(modoVista) return;
   colors[currentDesign][zoneId]=hex;
   const sw=document.getElementById('swatch-'+zoneId); if(sw) sw.style.background=hex;
   const hx=document.getElementById('hex-'+zoneId); if(hx) hx.textContent=hex.toUpperCase();
@@ -734,6 +740,7 @@ function updateColor(zoneId,hex) {
 }
 
 function applyPalette(palette,clickedItem) {
+  if(modoVista) return;
   document.querySelectorAll('.palette-item').forEach(el=>el.classList.remove('active'));
   clickedItem.classList.add('active');
   DESIGNS[currentDesign].zones.forEach(zone=>{ if(palette[zone.id]) updateColor(zone.id,palette[zone.id]); });
@@ -741,6 +748,7 @@ function applyPalette(palette,clickedItem) {
 }
 
 function selectDesign(design) {
+  if(modoVista) return;
   if(design===currentDesign) return;
   const overlay=document.getElementById('transitionOverlay'); overlay.classList.add('show');
   currentDesign=design; markActiveCard();
@@ -751,9 +759,59 @@ function selectDesign(design) {
 }
 
 function resetColors() {
+  if(modoVista) return;
   DESIGNS[currentDesign].zones.forEach(z=>{ colors[currentDesign][z.id]=z.default; });
   buildUI(); renderMain(); renderThumb(currentDesign);
   document.querySelectorAll('.palette-item').forEach((el,i)=>el.classList.toggle('active',i===0));
+}
+
+/* ══════════════ VISTA DE UN DISEÑO GUARDADO (solo lectura) ══════════════
+   Kruzeta abre aquí un diseño que el cliente guardó con ?ver=<estado>: un JSON
+   compacto en base64url {d,w,h,c,f,z} = diseño, paneles de ancho y largo,
+   color por zona, ajuste y zoom (lib/express/vista.ts en Kruzeta 2 valida lo
+   mismo). En esta vista no se guarda ni se consulta nada: se puede girar la
+   vista 3D y descargar el PDF. Un estado inválido avisa y deja el configurador
+   normal. Al guardar en el evento se manda este mismo estado (estadoVista). */
+const verParam=(()=>{ try{ return new URLSearchParams(location.search).get('ver'); }catch(e){ return null; } })();
+let modoVista=false;
+function aBase64url(txt){ return btoa(txt).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); }
+function estadoVista(){
+  const c={}; DESIGNS[currentDesign].zones.forEach(z=>{ c[z.id]=colors[currentDesign][z.id]||z.default; });
+  return aBase64url(JSON.stringify({d:currentDesign,w:floor.w,h:floor.d,c,f:fitMode,z:zoomLevel}));
+}
+function leerVista(s){
+  if(!s||s.length>1000||!/^[A-Za-z0-9_-]+$/.test(s)) return null;
+  let e; try{ const b=s.replace(/-/g,'+').replace(/_/g,'/'); e=JSON.parse(atob(b+'='.repeat((4-b.length%4)%4))); }catch(x){ return null; }
+  if(!e||typeof e!=='object'||Array.isArray(e)) return null;
+  if(typeof e.d!=='string'||!Object.prototype.hasOwnProperty.call(DESIGNS,e.d)) return null;
+  if(!Number.isInteger(e.w)||!Number.isInteger(e.h)||!canSet(e.w,e.h)) return null;
+  const f=e.f===undefined?'cover':e.f; if(f!=='cover'&&f!=='stretch') return null;
+  const z=e.z===undefined?1:e.z; if(typeof z!=='number'||!isFinite(z)||z<1||z>2.5) return null;
+  if(!e.c||typeof e.c!=='object'||Array.isArray(e.c)) return null;
+  const ids=DESIGNS[e.d].zones.map(x=>x.id);
+  for(const [k,v] of Object.entries(e.c)){ if(!ids.includes(k)||typeof v!=='string'||!/^#[0-9a-fA-F]{6}$/.test(v)) return null; }
+  return {d:e.d,w:e.w,h:e.h,c:e.c,f,z};
+}
+function aplicarVista(){
+  if(verParam===null) return;
+  const e=leerVista(verParam);
+  if(!e){ avisoKruzeta(t('verInvalida'),false); return; }
+  currentDesign=e.d; Object.keys(e.c).forEach(k=>{ colors[e.d][k]=e.c[k].toLowerCase(); });
+  floor={w:e.w,d:e.h}; fitMode=e.f; zoomLevel=e.z;
+  document.getElementById('fitCover').classList.toggle('active',e.f==='cover');
+  document.getElementById('fitStretch').classList.toggle('active',e.f==='stretch');
+  const r=document.getElementById('zoomRange'); r.value=Math.round(e.z*100); r.disabled=true;
+  document.getElementById('zoomVal').textContent=Math.round(e.z*100)+'%';
+  modoVista=true; document.body.classList.add('modo-vista');
+  ['dimWMinus','dimWPlus','dimDMinus','dimDPlus'].forEach(id=>{ document.getElementById(id).tabIndex=-1; });
+}
+function pintarVista(){
+  if(!modoVista) return;
+  const banner=document.getElementById('eventoKruzeta'); banner.hidden=false; banner.replaceChildren();
+  const kicker=document.createElement('span'); kicker.textContent=t('verKicker');
+  const b=document.createElement('b'); b.textContent=DESIGNS[currentDesign].name;
+  const datos=document.createElement('span'); datos.textContent=fm(floor.w)+' × '+fm(floor.d)+' m';
+  banner.append(kicker,b,datos);
 }
 
 /* ══════════════ LIGA CON EL SISTEMA DE KRUZETA ══════════════
@@ -767,6 +825,7 @@ function resetColors() {
 const KRUZETA_API=(()=>{ try{ return new URLSearchParams(location.search).get('kruzetaApi')==='dev'?'https://youthful-gazelle-214.convex.site':'https://bright-ladybug-521.convex.site'; }catch(e){ return 'https://bright-ladybug-521.convex.site'; } })();
 const accesoKruzeta=(()=>{ try{
   const q=new URLSearchParams(location.search);
+  if(q.has('ver')) return null; // ver un diseño guardado: nunca guarda ni consulta Kruzeta
   const c=q.get('kruzeta')||''; if(c.length===24) return {clave:c};
   const p=q.get('planner')||'', ev=q.get('evento')||''; if(p.length===24&&ev) return {planner:p,evento:ev};
 }catch(e){} return null; })();
@@ -827,7 +886,7 @@ async function confirmarNombre(){
     const zones=DESIGNS[currentDesign].zones;
     const colores=zones.slice(0,12).map(z=>(t(z.labelKey)+': '+(colors[currentDesign][z.id]||z.default).toUpperCase()).slice(0,40));
     const r=await fetch(KRUZETA_API+'/express/guardar',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({...accesoKruzeta,nombre,diseno:DESIGNS[currentDesign].name,medidas:fm(floor.w)+' × '+fm(floor.d)+' m',colores})});
+      body:JSON.stringify({...accesoKruzeta,nombre,diseno:DESIGNS[currentDesign].name,medidas:fm(floor.w)+' × '+fm(floor.d)+' m',colores,vista:estadoVista()})});
     const d=await r.json().catch(()=>({}));
     if(r.ok&&d.ok){
       cerrarNombre(); avisoKruzeta(t(d.primero?'kzPrimero':'kzCambio'),true);
@@ -956,6 +1015,7 @@ function floorArea(){ return (floorW()*floorD()).toFixed(2); }
 // La pista mínima es 2.44 × 3.66 m: no se permite que ambos lados queden en el mínimo
 function canSet(w,d){ return w>=MIN_PANELS&&d>=MIN_PANELS&&w<=MAX_PANELS&&d<=MAX_PANELS&&!(w===MIN_PANELS&&d===MIN_PANELS); }
 function stepDim(which,delta){
+  if(modoVista) return;
   const n={w:floor.w,d:floor.d}; n[which]+=delta;
   if(!canSet(n.w,n.d)) return;
   floor=n; updateDimUI(); afterFloorChange();
@@ -974,12 +1034,13 @@ function afterFloorChange(){
   updateLabel();
 }
 function setFit(m){
+  if(modoVista) return;
   fitMode=m;
   document.getElementById('fitCover').classList.toggle('active',m==='cover');
   document.getElementById('fitStretch').classList.toggle('active',m==='stretch');
   renderMain();
 }
-function setZoom(v){ zoomLevel=(+v)/100; document.getElementById('zoomVal').textContent=v+'%'; renderMain(); }
+function setZoom(v){ if(modoVista){ const r=document.getElementById('zoomRange'); if(r) r.value=Math.round(zoomLevel*100); return; } zoomLevel=(+v)/100; document.getElementById('zoomVal').textContent=v+'%'; renderMain(); }
 function updateLabel(){
   const el=document.getElementById('canvasLabel'); if(!el) return;
   el.textContent = viewMode==='3d' ? t('preview3d') : t('preview')+'  ·  '+fm(floor.w)+' × '+fm(floor.d)+' m';
