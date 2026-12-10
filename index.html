@@ -189,7 +189,10 @@
   .evento-banner.invalida b { color:var(--gold-2); }
   .btn-secondary { width:100%; padding:15px; margin-bottom:10px; border:1px solid var(--charcoal); border-radius:10px; background:transparent; font-size:11px; letter-spacing:0.18em; text-transform:uppercase; cursor:pointer; }
   .btn-secondary:hover { background:rgba(26,26,26,0.05); }
-  .btn-secondary[hidden], .aviso-cerrada[hidden] { display:none; }
+  .btn-secondary[hidden], .btn-primary[hidden], .aviso-cerrada[hidden], .guardar-hint[hidden] { display:none; }
+  .btn-secondary.con-icono { display:flex; align-items:center; justify-content:center; gap:8px; margin:10px 0 0; }
+  .btn-guardar { padding:19px 16px; font-size:12.5px; font-weight:600; box-shadow:0 6px 18px rgba(201,168,76,0.35); }
+  .guardar-hint { font-size:12px; line-height:1.45; color:var(--charcoal); margin:8px 2px 4px; }
   .btn-secondary:disabled { opacity:0.5; cursor:default; }
   .aviso-cerrada { font-size:12px; line-height:1.45; color:var(--charcoal); background:rgba(201,168,76,0.14); border-radius:8px; padding:10px 12px; margin-bottom:10px; }
   #nombreOverlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.7); z-index:120; align-items:center; justify-content:center; padding:16px; }
@@ -300,13 +303,17 @@
     <div class="panel-section">
       <div class="step-head">
         <span class="step-num">4</span>
-        <div><div class="step-title" data-i18n="stepExport">Descarga tu propuesta</div><div class="step-hint" data-i18n="stepExportHint">Un PDF con tu diseño, colores, medidas y vista 3D para confirmar tu pedido.</div></div>
+        <div><div class="step-title" id="pasoFinalTitulo" data-i18n="stepExport">Descarga tu propuesta</div><div class="step-hint" id="pasoFinalHint" data-i18n="stepExportHint">Un PDF con tu diseño, colores, medidas y vista 3D para confirmar tu pedido.</div></div>
       </div>
       <p class="aviso-cerrada" id="avisoCerrada" hidden data-i18n="kzCerrada">Ya no se pueden hacer cambios desde aquí. Descarga el PDF y envíalo al equipo de Kruzeta para su aprobación.</p>
-      <button class="btn-secondary" id="btnGuardarEvento" hidden onclick="pedirNombre()" data-i18n="kzGuardar">Guardar en mi evento</button>
-      <button class="btn-primary" onclick="exportPDF()">
+      <button class="btn-primary btn-guardar" id="btnGuardarEvento" hidden onclick="pedirNombre()">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>
+        <span data-i18n="kzGuardar">Guardar y enviar a Kruzeta</span>
+      </button>
+      <p class="guardar-hint" id="guardarHint" hidden></p>
+      <button class="btn-primary" id="btnPdf" onclick="exportPDF()">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
-        <span data-i18n="exportPDF">Exportar PDF</span>
+        <span data-i18n="exportPDF">Descargar PDF</span>
       </button>
     </div>
   </section>
@@ -336,7 +343,7 @@ const T = {
   en: {
     tagline:'Dance Floor Configurator', designs:'Designs', loading:'Loading designs…',
     preview:'Dance Floor Preview — Top View', activeDesign:'Selected design',
-    colorZones:'Color Zones', exportPDF:'Export PDF', reset:'↺ Reset colors',
+    colorZones:'Color Zones', exportPDF:'Download PDF', reset:'↺ Reset colors',
     stepDesign:'Choose your design', stepDesignHint:'Tap one to see it on your floor.',
     stepColors:'Choose the colors', stepColorsHint:'Tap a ready-made combination or customize each zone.',
     customColors:'Customize each zone', editColor:'Change', nColors:'{n} colors',
@@ -369,18 +376,20 @@ const T = {
     pdf_size:'Floor Size', pdf_panels:'panels of 1.22 × 1.22 m', pdf_fit_cover:'Design fit: cover (cropped)', pdf_fit_stretch:'Design fit: stretched',
     pdf_3d:'3D View', pdf_3d_note:'Illustrative render. Colors may vary slightly on the printed floor.',
     threeMissing:'The 3D view could not be loaded. Check your internet connection.',
-    kzGuardar:'Save to my event', kzNombreTitulo:'Save to your event', kzNombreSub:'So we know who made the design.', kzNombre:'Your name',
+    stepGuardar:'Save your design', stepGuardarHint:'Saving sends it to the Kruzeta team. The PDF is just your copy.',
+    kzGuardarHint:'This button sends your design to the Kruzeta team. You can change it and save again as many times as you like until {f}; the team is notified of every change.',
+    kzGuardar:'Save and send to Kruzeta', kzNombreTitulo:'Save to your event', kzNombreSub:'So we know who made the design.', kzNombre:'Your name',
     kzCancelar:'Cancel', kzGuardarBtn:'Save', kzGuardando:'Saving…', kzFaltaNombre:'Write your name to save.',
     kzPrimero:'We received your design. The Kruzeta team will review it.',
     kzCambio:'We received your change. It is pending confirmation by the Kruzeta team.',
     kzCerrada:'Changes can no longer be made here. Download the PDF and send it to the Kruzeta team for approval.',
     kzError:'We could not save your design. Try again or send us the PDF.',
-    kzInvalida:'This link is no longer valid. You can still download the PDF.', kzEvento:'Your event', kzHasta:'Changes until {f}',
+    kzInvalida:'This link is no longer valid. You can still download the PDF.', kzEvento:'Your event', kzHasta:'You can save changes until {f}',
   },
   es: {
     tagline:'Configurador de Pista de Baile', designs:'Diseños', loading:'Cargando diseños…',
     preview:'Vista Previa — Vista Superior', activeDesign:'Diseño elegido',
-    colorZones:'Zonas de Color', exportPDF:'Exportar PDF', reset:'↺ Restablecer colores',
+    colorZones:'Zonas de Color', exportPDF:'Descargar PDF', reset:'↺ Restablecer colores',
     stepDesign:'Elige tu diseño', stepDesignHint:'Toca uno para verlo en tu pista.',
     stepColors:'Elige los colores', stepColorsHint:'Toca una combinación lista o personaliza cada zona.',
     customColors:'Personaliza cada zona', editColor:'Cambiar', nColors:'{n} colores',
@@ -413,13 +422,15 @@ const T = {
     pdf_size:'Medidas de la Pista', pdf_panels:'paneles de 1.22 × 1.22 m', pdf_fit_cover:'Ajuste del diseño: cubrir (recortado)', pdf_fit_stretch:'Ajuste del diseño: estirado',
     pdf_3d:'Vista 3D', pdf_3d_note:'Render ilustrativo. Los colores pueden variar ligeramente en la pista impresa.',
     threeMissing:'No se pudo cargar la vista 3D. Revisa tu conexión a internet.',
-    kzGuardar:'Guardar en mi evento', kzNombreTitulo:'Guardar en tu evento', kzNombreSub:'Así sabemos quién hizo el diseño.', kzNombre:'Tu nombre',
+    stepGuardar:'Guarda tu diseño', stepGuardarHint:'Al guardar, tu diseño le llega al equipo de Kruzeta. El PDF es solo tu copia.',
+    kzGuardarHint:'Este botón le envía tu diseño al equipo de Kruzeta. Puedes cambiarlo y volver a guardar las veces que quieras hasta el {f}; cada cambio le avisa al equipo.',
+    kzGuardar:'Guardar y enviar a Kruzeta', kzNombreTitulo:'Guardar en tu evento', kzNombreSub:'Así sabemos quién hizo el diseño.', kzNombre:'Tu nombre',
     kzCancelar:'Cancelar', kzGuardarBtn:'Guardar', kzGuardando:'Guardando…', kzFaltaNombre:'Escribe tu nombre para guardar.',
     kzPrimero:'Recibimos tu diseño. El equipo de Kruzeta lo revisará.',
     kzCambio:'Recibimos tu cambio. Queda pendiente de confirmación por el equipo de Kruzeta.',
     kzCerrada:'Ya no se pueden hacer cambios desde aquí. Descarga el PDF y envíalo al equipo de Kruzeta para su aprobación.',
     kzError:'No pudimos guardar tu diseño. Inténtalo de nuevo o mándanos el PDF.',
-    kzInvalida:'Esta liga ya no es válida. Aún puedes descargar el PDF.', kzEvento:'Tu evento', kzHasta:'Cambios hasta el {f}',
+    kzInvalida:'Esta liga ya no es válida. Aún puedes descargar el PDF.', kzEvento:'Tu evento', kzHasta:'Puedes guardar cambios hasta el {f}',
   }
 };
 let lang='es';
@@ -747,9 +758,10 @@ function resetColors() {
 
 /* ══════════════ LIGA CON EL SISTEMA DE KRUZETA ══════════════
    Con ?kruzeta=<clave> (liga del evento) o ?planner=<clave>&evento=<id> (liga
-   del planner) la página muestra el evento y ofrece «Guardar en mi evento»:
+   del planner) la página muestra el evento y ofrece «Guardar y enviar a
+   Kruzeta» como botón principal (el PDF queda como secundario, solo copia):
    el primer guardado es el diseño del evento; los siguientes, cambios que el
-   equipo confirma. Un mes antes del evento ya no se guarda: se manda el PDF.
+   equipo confirma. Una semana antes del evento ya no se guarda: se manda el PDF.
    Sin liga no se envía nada a ningún lado; exportar el PDF nunca guarda.
    ?kruzetaApi=dev apunta al deployment de desarrollo (solo para probar). */
 const KRUZETA_API=(()=>{ try{ return new URLSearchParams(location.search).get('kruzetaApi')==='dev'?'https://youthful-gazelle-214.convex.site':'https://bright-ladybug-521.convex.site'; }catch(e){ return 'https://bright-ladybug-521.convex.site'; } })();
@@ -772,7 +784,7 @@ function pintarEvento(){
   const banner=document.getElementById('eventoKruzeta'), btn=document.getElementById('btnGuardarEvento'), cerrada=document.getElementById('avisoCerrada');
   if(!banner||!accesoKruzeta||!eventoKruzeta) return;
   banner.hidden=false; banner.replaceChildren();
-  if(eventoKruzeta==='invalida'){ banner.classList.add('invalida'); const b=document.createElement('b'); b.textContent=t('kzInvalida'); banner.append(b); btn.hidden=true; cerrada.hidden=true; return; }
+  if(eventoKruzeta==='invalida'){ banner.classList.add('invalida'); const b=document.createElement('b'); b.textContent=t('kzInvalida'); banner.append(b); btn.hidden=true; cerrada.hidden=true; document.getElementById('guardarHint').hidden=true; document.getElementById('btnPdf').className='btn-primary'; return; }
   const e=eventoKruzeta;
   const kicker=document.createElement('span'); kicker.textContent=t('kzEvento');
   const b=document.createElement('b'); b.textContent=e.evento.nombre;
@@ -780,6 +792,13 @@ function pintarEvento(){
   banner.append(kicker,b,datos);
   if(e.abierta){ const c=document.createElement('span'); c.className='cierre'; c.textContent=t('kzHasta').replace('{f}',fechaMx(e.cierre-1)); banner.append(c); }
   btn.hidden=!e.abierta; cerrada.hidden=e.abierta;
+  // Con la liga abierta, guardar es el botón principal y el PDF el secundario; el paso lo dice.
+  const hint=document.getElementById('guardarHint'), pdf=document.getElementById('btnPdf');
+  hint.hidden=!e.abierta; hint.textContent=e.abierta?t('kzGuardarHint').replace('{f}',fechaMx(e.cierre-1)):'';
+  pdf.className=e.abierta?'btn-secondary con-icono':'btn-primary';
+  const titulo=document.getElementById('pasoFinalTitulo'), sub=document.getElementById('pasoFinalHint');
+  titulo.setAttribute('data-i18n',e.abierta?'stepGuardar':'stepExport'); titulo.textContent=t(titulo.getAttribute('data-i18n'));
+  sub.setAttribute('data-i18n',e.abierta?'stepGuardarHint':'stepExportHint'); sub.textContent=t(sub.getAttribute('data-i18n'));
 }
 async function cargarEvento(){
   if(!accesoKruzeta) return;
